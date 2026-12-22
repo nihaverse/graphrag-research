@@ -1,7 +1,7 @@
 import uuid
 
 from sqlalchemy import delete, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from src.storage.models.chunk import Chunk
 
@@ -65,3 +65,18 @@ class ChunkRepository:
         self.session.flush()
 
         return result.rowcount or 0
+    
+    def get_by_ids(self, chunk_ids: list[uuid.UUID]) -> list[Chunk]:
+        """Retrieve chunks and their papers using a list of UUIDs."""
+
+        if not chunk_ids:
+            return []
+
+        statement = (
+            select(Chunk)
+            .options(selectinload(Chunk.paper))
+            .where(Chunk.id.in_(chunk_ids))
+        )
+
+        return list(self.session.scalars(statement).all())
+

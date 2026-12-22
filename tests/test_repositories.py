@@ -114,3 +114,37 @@ def test_delete_chunks_by_paper(db_session):
 
     assert deleted_count == 1
     assert chunk_repository.get_by_paper(paper.id) == []
+
+
+def test_get_chunks_by_ids(db_session):
+    paper_repository = PaperRepository(db_session)
+    chunk_repository = ChunkRepository(db_session)
+
+    paper = paper_repository.create(create_test_paper())
+
+    chunks = [
+        Chunk(
+            paper_id=paper.id,
+            chunk_index=index,
+            text=f"Research passage {index}",
+            page_number=index + 1,
+            token_count=5,
+        )
+        for index in range(3)
+    ]
+    created_chunks = chunk_repository.create_many(chunks)
+
+    result = chunk_repository.get_by_ids([created_chunks[0].id, created_chunks[2].id])
+
+    assert len(result) == 2
+    assert {chunk.id for chunk in result} == {
+        created_chunks[0].id,
+        created_chunks[2].id,
+    }
+    assert all(chunk.paper is not None for chunk in result)
+
+
+def test_get_chunks_by_ids_empty_list(db_session):
+    repository = ChunkRepository(db_session)
+
+    assert repository.get_by_ids([]) == []
