@@ -8,3 +8,7 @@ class RetrievalError(RAGError):
 
 class ContextBuildingError(RAGError):
     """Error while constructing retrieval context."""
+
+
+class CitationValidationError(RAGError):
+    """Invalid or unknown source citation in a generated answer."""

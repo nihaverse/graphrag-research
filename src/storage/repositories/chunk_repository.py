@@ -65,7 +65,7 @@ class ChunkRepository:
         self.session.flush()
 
         return result.rowcount or 0
-    
+
     def get_by_ids(self, chunk_ids: list[uuid.UUID]) -> list[Chunk]:
         """Retrieve chunks and their papers using a list of UUIDs."""
 
@@ -79,4 +79,3 @@ class ChunkRepository:
         )
 
         return list(self.session.scalars(statement).all())
-
