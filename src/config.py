@@ -33,10 +33,12 @@ class Settings(BaseSettings):
     faiss_index_dir: Path = Path("data/faiss")
 
     # Embedding provider
-    embedding_provider: str = "openai"
+    embedding_provider: str = "gemini"
     embedding_api_key: str | None = Field(default=None, repr=False)
-    embedding_model: str = ""
+    embedding_model: str = "gemini-embedding-001"
     embedding_api_url: str | None = None
+
+    embedding_dimensions: int = Field(default=768, ge=1)
     embedding_batch_size: int = Field(default=32, ge=1, le=256)
 
     def create_storage_directories(self) -> None:
