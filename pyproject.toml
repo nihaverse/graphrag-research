@@ -5,6 +5,7 @@ requires-python = ">=3.11,<3.13"
 dependencies = [
     "alembic>=1.20.1",
     "faiss-cpu>=1.16.1",
+    "google-genai>=1.20.0",
     "httpx>=0.29.0",
     "numpy>=2.4.6",
     "psycopg[binary]>=3.3.10",

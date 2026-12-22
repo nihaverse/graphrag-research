@@ -13,9 +13,6 @@ from src.llm.exceptions import (
 logger = logging.getLogger(__name__)
 
 
-RETRYABLE_HTTP_STATUS_CODES = [408, 429, 500, 502, 503, 504]
-
-
 class GeminiLLMProvider(LLMProvider):
     """Generate text using Google's Gemini API."""
 
@@ -58,14 +55,6 @@ class GeminiLLMProvider(LLMProvider):
 
         self.client = client or genai.Client(
             api_key=self._api_key,
-            http_options=types.HttpOptions(
-                retry_options=types.HttpRetryOptions(
-                    attempts=self.max_retries,
-                    initial_delay=1.0,
-                    max_delay=8.0,
-                    http_status_codes=RETRYABLE_HTTP_STATUS_CODES,
-                )
-            ),
         )
 
     @property

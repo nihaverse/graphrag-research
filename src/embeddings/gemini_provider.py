@@ -56,14 +56,6 @@ class GeminiEmbeddingProvider(EmbeddingProvider):
 
         self.client = client or genai.Client(
             api_key=self._api_key,
-            http_options=types.HttpOptions(
-                retry_options=types.HttpRetryOptions(
-                    attempts=self.max_retries,
-                    initial_delay=1.0,
-                    max_delay=8.0,
-                    http_status_codes=RETRYABLE_HTTP_STATUS_CODES,
-                )
-            ),
         )
 
     @property

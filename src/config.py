@@ -43,7 +43,7 @@ class Settings(BaseSettings):
 
     # LLM provider
     llm_provider: str = "gemini"
-    llm_model: str = "gemini-2.5-flash"
+    llm_model: str = "gemini-3.5-flash-lite"
     llm_temperature: float = Field(default=0.2, ge=0.0, le=2.0)
     llm_max_output_tokens: int = Field(default=2048, ge=1)
     llm_max_retries: int = Field(default=3, ge=1)

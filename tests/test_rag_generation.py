@@ -1,6 +1,7 @@
 import uuid
 from types import SimpleNamespace
 from unittest.mock import MagicMock
+from uuid import uuid4
 
 import pytest
 
@@ -120,3 +121,29 @@ def test_citation_handler_removes_duplicate_references(db_session):
 
     assert len(result) == 1
     assert result[0].chunk_id == source.chunk_id
+
+
+def test_citation_handler_extracts_grouped_references():
+    handler = CitationHandler()
+
+    sources = [
+        SourceCitation(
+            chunk_id=uuid4(),
+            paper_id=uuid4(),
+            paper_title=f"Paper {i}",
+            authors=[],
+            publication_year=2024,
+            doi=None,
+            page_number=i,
+            page_end=i,
+            relevance_score=0.9,
+        )
+        for i in range(1, 4)
+    ]
+
+    answer = "GraphRAG uses communities [Source 1, Source 2]."
+
+    cited_sources = handler.extract_citations(answer, sources)
+
+    assert len(cited_sources) == 2
+    assert cited_sources == sources[:2]
