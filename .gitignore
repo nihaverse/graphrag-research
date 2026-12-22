@@ -1,0 +1,30 @@
+# Environment
+.env
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+
+# Python
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# IDE
+.vscode/
+.idea/
+
+# Local data
+data/
+*.pdf
+
+# FAISS
+*.index
+
+# Logs
+*.log
+
+# OS
+.DS_Store
+Thumbs.db
