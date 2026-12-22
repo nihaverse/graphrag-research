@@ -23,8 +23,7 @@ class Settings(BaseSettings):
     # Database
     database_url: str = Field(
         default=(
-            "postgresql+psycopg://graphrag:"
-            "graphrag_dev@localhost:5432/graphrag_db"
+            "postgresql+psycopg://graphrag:graphrag_dev@localhost:5432/graphrag_db"
         ),
         repr=False,
     )
