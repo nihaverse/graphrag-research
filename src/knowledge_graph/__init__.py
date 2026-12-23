@@ -15,6 +15,10 @@ from src.knowledge_graph.graph_traversal import (
     GraphPath,
     GraphTraversalService,
 )
+from src.knowledge_graph.pipeline import (
+    KnowledgeGraphPipeline,
+    KnowledgeGraphPipelineResult,
+)
 from src.knowledge_graph.relationship_extractor import RelationshipExtractor
 from src.knowledge_graph.relationship_schemas import (
     ExtractedRelationship,
@@ -40,6 +44,8 @@ __all__ = [
     "GraphNeighbor",
     "GraphPath",
     "GraphTraversalService",
+    "KnowledgeGraphPipeline",
+    "KnowledgeGraphPipelineResult",
     "RelationshipExtractionResult",
     "RelationshipExtractor",
 ]
