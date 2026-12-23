@@ -9,6 +9,12 @@ from src.knowledge_graph.entity_resolver import (
     EntityResolver,
 )
 from src.knowledge_graph.graph_builder import GraphBuilder
+from src.knowledge_graph.graph_traversal import (
+    GraphEdge,
+    GraphNeighbor,
+    GraphPath,
+    GraphTraversalService,
+)
 from src.knowledge_graph.relationship_extractor import RelationshipExtractor
 from src.knowledge_graph.relationship_schemas import (
     ExtractedRelationship,
@@ -17,12 +23,6 @@ from src.knowledge_graph.relationship_schemas import (
 from src.knowledge_graph.schemas import (
     EntityExtractionResult,
     ExtractedEntity,
-)
-from src.knowledge_graph.graph_traversal import (
-    GraphEdge,
-    GraphNeighbor,
-    GraphPath,
-    GraphTraversalService,
 )
 
 __all__ = [
@@ -36,10 +36,10 @@ __all__ = [
     "ExtractedEntity",
     "ExtractedRelationship",
     "GraphBuilder",
-    "RelationshipExtractionResult",
-    "RelationshipExtractor",
     "GraphEdge",
     "GraphNeighbor",
     "GraphPath",
     "GraphTraversalService",
+    "RelationshipExtractionResult",
+    "RelationshipExtractor",
 ]
