@@ -184,9 +184,17 @@ class KnowledgeGraphPipeline:
     def process_paper(
         self,
         paper_id: UUID,
+        max_chunks: int | None = None,
     ) -> KnowledgeGraphPipelineResult:
         """Process a paper and construct the resulting knowledge graph."""
+
+        if max_chunks is not None and max_chunks <= 0:
+            raise ValueError("max_chunks must be greater than zero.")
+
         chunks = self.chunk_repository.get_by_paper(paper_id)
+
+        if max_chunks is not None:
+            chunks = chunks[:max_chunks]
 
         extracted_entity_ids: set[UUID] = set()
         extracted_relationship_ids: set[UUID] = set()

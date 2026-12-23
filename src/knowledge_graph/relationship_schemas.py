@@ -6,7 +6,7 @@ class ExtractedRelationship(BaseModel):
 
     model_config = ConfigDict(
         str_strip_whitespace=True,
-        extra="forbid",
+        extra="ignore",
     )
 
     source_entity: str = Field(min_length=1, max_length=500)
