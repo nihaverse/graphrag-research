@@ -18,6 +18,12 @@ from src.knowledge_graph.schemas import (
     EntityExtractionResult,
     ExtractedEntity,
 )
+from src.knowledge_graph.graph_traversal import (
+    GraphEdge,
+    GraphNeighbor,
+    GraphPath,
+    GraphTraversalService,
+)
 
 __all__ = [
     "EntityExtractionResult",
@@ -32,4 +38,8 @@ __all__ = [
     "GraphBuilder",
     "RelationshipExtractionResult",
     "RelationshipExtractor",
+    "GraphEdge",
+    "GraphNeighbor",
+    "GraphPath",
+    "GraphTraversalService",
 ]
