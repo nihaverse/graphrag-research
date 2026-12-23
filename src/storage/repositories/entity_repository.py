@@ -44,3 +44,7 @@ class EntityRepository:
             .offset(offset)
         )
         return list(self.session.scalars(statement).all())
+
+    def get_all(self):
+        statement = select(Entity).order_by(Entity.canonical_name)
+        return list(self.session.scalars(statement).all())

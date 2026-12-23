@@ -60,3 +60,7 @@ class RelationshipRepository:
             .order_by(Relationship.created_at)
         )
         return list(self.session.scalars(statement).all())
+
+    def get_all(self):
+        statement = select(Relationship).order_by(Relationship.created_at)
+        return list(self.session.scalars(statement).all())

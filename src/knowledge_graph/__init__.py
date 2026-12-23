@@ -1,9 +1,14 @@
 from src.knowledge_graph.entity_extractor import EntityExtractor
+from src.knowledge_graph.entity_merge_service import (
+    EntityMergeError,
+    EntityMergeService,
+)
 from src.knowledge_graph.entity_resolver import (
     EntityMatch,
     EntityResolutionResult,
     EntityResolver,
 )
+from src.knowledge_graph.graph_builder import GraphBuilder
 from src.knowledge_graph.relationship_extractor import RelationshipExtractor
 from src.knowledge_graph.relationship_schemas import (
     ExtractedRelationship,
@@ -18,10 +23,13 @@ __all__ = [
     "EntityExtractionResult",
     "EntityExtractor",
     "EntityMatch",
+    "EntityMergeError",
+    "EntityMergeService",
     "EntityResolutionResult",
     "EntityResolver",
     "ExtractedEntity",
     "ExtractedRelationship",
+    "GraphBuilder",
     "RelationshipExtractionResult",
     "RelationshipExtractor",
 ]
