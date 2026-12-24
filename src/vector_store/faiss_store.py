@@ -289,6 +289,12 @@ class FAISSVectorStore:
                 "Failed to load FAISS vector store."
             ) from exc
 
+    def contains_chunk(self, chunk_id: UUID | str) -> bool:
+        """Check whether a chunk already has an indexed embedding."""
+
+        normalized_id = str(UUID(str(chunk_id)))
+        return normalized_id in self.chunk_to_vector_id
+
     @property
     def total_vectors(self) -> int:
         """Return the number of stored vectors."""

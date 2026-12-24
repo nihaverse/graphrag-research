@@ -11,7 +11,11 @@ class MockEmbeddingProvider:
     dimensions = 3
     model_name = "mock-model"
 
+    def __init__(self):
+        self.document_calls = []
+
     def embed_documents(self, texts):
+        self.document_calls.append(texts)
         return [
             [1.0, 0.0, 0.0] if "first" in text else [0.0, 1.0, 0.0] for text in texts
         ]
@@ -68,3 +72,45 @@ def test_dimension_mismatch_raises_error(tmp_path):
 
     with pytest.raises(ValueError, match="dimensions must match"):
         VectorIndexingService(provider, store)
+
+
+def test_index_chunks_skips_already_indexed_chunks(service):
+    chunk_id = uuid4()
+    chunk = SimpleNamespace(id=chunk_id, text="first chunk")
+
+    first_count = service.index_chunks([chunk])
+    second_count = service.index_chunks([chunk])
+
+    assert first_count == 1
+    assert second_count == 0
+    assert service.vector_store.total_vectors == 1
+    assert len(service.embedding_provider.document_calls) == 1
+
+
+def test_index_chunks_indexes_only_missing_chunks(service):
+    existing_chunk = SimpleNamespace(id=uuid4(), text="first chunk")
+    new_chunk = SimpleNamespace(id=uuid4(), text="second chunk")
+
+    service.index_chunks([existing_chunk])
+    count = service.index_chunks([existing_chunk, new_chunk])
+
+    assert count == 1
+    assert service.vector_store.total_vectors == 2
+    assert len(service.embedding_provider.document_calls) == 2
+    assert service.embedding_provider.document_calls[1] == ["second chunk"]
+
+
+def test_index_chunks_skips_embedding_when_all_chunks_exist(service):
+    chunks = [
+        SimpleNamespace(id=uuid4(), text="first chunk"),
+        SimpleNamespace(id=uuid4(), text="second chunk"),
+    ]
+
+    service.index_chunks(chunks)
+    service.embedding_provider.document_calls.clear()
+
+    count = service.index_chunks(chunks)
+
+    assert count == 0
+    assert service.embedding_provider.document_calls == []
+    assert service.vector_store.total_vectors == 2

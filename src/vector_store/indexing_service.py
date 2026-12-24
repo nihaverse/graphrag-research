@@ -20,13 +20,20 @@ class VectorIndexingService:
             raise ValueError("Embedding provider and FAISS dimensions must match.")
 
     def index_chunks(self, chunks: list) -> int:
-        """Generate and persist embeddings for supplied chunks."""
+        """Generate and persist embeddings for chunks not already indexed."""
 
         if not chunks:
             return 0
 
-        chunk_ids = [chunk.id for chunk in chunks]
-        texts = [chunk.text for chunk in chunks]
+        missing_chunks = [
+            chunk for chunk in chunks if not self.vector_store.contains_chunk(chunk.id)
+        ]
+
+        if not missing_chunks:
+            return 0
+
+        chunk_ids = [chunk.id for chunk in missing_chunks]
+        texts = [chunk.text for chunk in missing_chunks]
 
         embeddings = self.embedding_provider.embed_documents(texts)
 
@@ -37,7 +44,7 @@ class VectorIndexingService:
 
         self.vector_store.save()
 
-        return len(chunks)
+        return len(missing_chunks)
 
     def search(
         self,
