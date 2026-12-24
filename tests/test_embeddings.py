@@ -103,3 +103,98 @@ def test_api_failure_is_wrapped(provider, mock_client):
         provider.embed_query("Test query")
 
     assert mock_client.models.embed_content.call_count == 1
+
+
+class MockAPIError(Exception):
+    def __init__(self, code, details=None):
+        self.code = code
+        self.details = details or {}
+        super().__init__(f"HTTP {code}")
+
+
+def test_retries_after_rate_limit(provider, mock_client, monkeypatch):
+    sleep_calls = []
+    monkeypatch.setattr(
+        "src.embeddings.gemini_provider.time.sleep",
+        lambda delay: sleep_calls.append(delay),
+    )
+
+    rate_limit_error = MockAPIError(
+        429,
+        {
+            "error": {
+                "details": [
+                    {
+                        "@type": "type.googleapis.com/google.rpc.RetryInfo",
+                        "retryDelay": "36s",
+                    }
+                ]
+            }
+        },
+    )
+
+    mock_client.models.embed_content.side_effect = [
+        rate_limit_error,
+        create_response(),
+    ]
+
+    result = provider.embed_query("What is GraphRAG?")
+
+    assert len(result) == 768
+    assert mock_client.models.embed_content.call_count == 2
+    assert sleep_calls == [36.0]
+
+
+def test_retries_after_server_error(provider, mock_client, monkeypatch):
+    sleep_calls = []
+    monkeypatch.setattr(
+        "src.embeddings.gemini_provider.time.sleep",
+        lambda delay: sleep_calls.append(delay),
+    )
+
+    mock_client.models.embed_content.side_effect = [
+        MockAPIError(503),
+        create_response(),
+    ]
+
+    result = provider.embed_query("What is GraphRAG?")
+
+    assert len(result) == 768
+    assert mock_client.models.embed_content.call_count == 2
+    assert sleep_calls == [1]
+
+
+def test_non_retryable_error_fails_immediately(
+    provider,
+    mock_client,
+    monkeypatch,
+):
+    sleep_calls = []
+    monkeypatch.setattr(
+        "src.embeddings.gemini_provider.time.sleep",
+        lambda delay: sleep_calls.append(delay),
+    )
+
+    mock_client.models.embed_content.side_effect = MockAPIError(400)
+
+    with pytest.raises(EmbeddingProviderError):
+        provider.embed_query("What is GraphRAG?")
+
+    assert mock_client.models.embed_content.call_count == 1
+    assert sleep_calls == []
+
+
+def test_retry_limit_is_respected(provider, mock_client, monkeypatch):
+    sleep_calls = []
+    monkeypatch.setattr(
+        "src.embeddings.gemini_provider.time.sleep",
+        lambda delay: sleep_calls.append(delay),
+    )
+
+    mock_client.models.embed_content.side_effect = MockAPIError(503)
+
+    with pytest.raises(EmbeddingProviderError):
+        provider.embed_query("What is GraphRAG?")
+
+    assert mock_client.models.embed_content.call_count == 4
+    assert sleep_calls == [1, 2, 4]

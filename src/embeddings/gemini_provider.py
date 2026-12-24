@@ -1,4 +1,6 @@
 import logging
+import re
+import time
 
 from google import genai
 from google.genai import types
@@ -13,7 +15,30 @@ from src.embeddings.exceptions import (
 
 logger = logging.getLogger(__name__)
 
-RETRYABLE_HTTP_STATUS_CODES = [408, 429, 500, 502, 503, 504]
+RETRYABLE_HTTP_STATUS_CODES = (408, 429, 500, 502, 503, 504)
+
+
+def _find_retry_delay(value) -> float | None:
+    """Find Google's RetryInfo delay in an API error payload."""
+
+    if isinstance(value, dict):
+        for key, item in value.items():
+            if key == "retryDelay" and isinstance(item, str):
+                match = re.fullmatch(r"\s*(\d+(?:\.\d+)?)s\s*", item)
+                if match:
+                    return float(match.group(1))
+
+            delay = _find_retry_delay(item)
+            if delay is not None:
+                return delay
+
+    elif isinstance(value, list):
+        for item in value:
+            delay = _find_retry_delay(item)
+            if delay is not None:
+                return delay
+
+    return None
 
 
 class GeminiEmbeddingProvider(EmbeddingProvider):
@@ -51,8 +76,8 @@ class GeminiEmbeddingProvider(EmbeddingProvider):
         if self.batch_size < 1:
             raise EmbeddingConfigurationError("Batch size must be positive.")
 
-        if self.max_retries < 1:
-            raise EmbeddingConfigurationError("Maximum retries must be positive.")
+        if self.max_retries < 0:
+            raise EmbeddingConfigurationError("Maximum retries cannot be negative.")
 
         self.client = client or genai.Client(
             api_key=self._api_key,
@@ -71,55 +96,93 @@ class GeminiEmbeddingProvider(EmbeddingProvider):
         texts: list[str],
         task_type: str,
     ) -> list[list[float]]:
-        """Generate embeddings for one batch."""
+        """Generate embeddings for one batch with bounded retry handling."""
 
-        try:
-            response = self.client.models.embed_content(
-                model=self.model_name,
-                contents=texts,
-                config=types.EmbedContentConfig(
-                    task_type=task_type,
-                    output_dimensionality=self.dimensions,
-                ),
-            )
-
-            if not response.embeddings:
-                raise EmbeddingProviderError(
-                    "Gemini returned an empty embedding response."
+        for attempt in range(self.max_retries + 1):
+            try:
+                response = self.client.models.embed_content(
+                    model=self.model_name,
+                    contents=texts,
+                    config=types.EmbedContentConfig(
+                        task_type=task_type,
+                        output_dimensionality=self.dimensions,
+                    ),
                 )
 
-            vectors = []
-
-            for embedding in response.embeddings:
-                values = embedding.values
-
-                if values is None:
+                if not response.embeddings:
                     raise EmbeddingProviderError(
-                        "Gemini returned an embedding without values."
+                        "Gemini returned an empty embedding response."
                     )
 
-                vector = [float(value) for value in values]
+                vectors = []
 
-                if len(vector) != self.dimensions:
-                    raise EmbeddingDimensionError(
-                        f"Expected {self.dimensions} dimensions, "
-                        f"received {len(vector)}."
+                for embedding in response.embeddings:
+                    values = embedding.values
+
+                    if values is None:
+                        raise EmbeddingProviderError(
+                            "Gemini returned an embedding without values."
+                        )
+
+                    vector = [float(value) for value in values]
+
+                    if len(vector) != self.dimensions:
+                        raise EmbeddingDimensionError(
+                            f"Expected {self.dimensions} dimensions, "
+                            f"received {len(vector)}."
+                        )
+
+                    vectors.append(vector)
+
+                if len(vectors) != len(texts):
+                    raise EmbeddingProviderError(
+                        "Embedding response count does not match input count."
                     )
 
-                vectors.append(vector)
+                return vectors
 
-            if len(vectors) != len(texts):
-                raise EmbeddingProviderError(
-                    "Embedding response count does not match input count."
+            except (EmbeddingProviderError, EmbeddingDimensionError):
+                raise
+
+            except Exception as exc:
+                status_code = getattr(
+                    exc,
+                    "code",
+                    getattr(exc, "status_code", None),
                 )
 
-            return vectors
+                if status_code not in RETRYABLE_HTTP_STATUS_CODES:
+                    raise EmbeddingProviderError(
+                        "Gemini embedding request failed."
+                    ) from exc
 
-        except (EmbeddingProviderError, EmbeddingDimensionError):
-            raise
+                if attempt >= self.max_retries:
+                    logger.error(
+                        "Gemini embedding failed after %s retries (HTTP %s).",
+                        self.max_retries,
+                        status_code,
+                    )
+                    raise EmbeddingProviderError(
+                        "Gemini embedding request failed after retries."
+                    ) from exc
 
-        except Exception as exc:
-            raise EmbeddingProviderError("Gemini embedding request failed.") from exc
+                retry_delay = _find_retry_delay(getattr(exc, "details", None))
+
+                if retry_delay is None:
+                    retry_delay = 2**attempt
+
+                logger.warning(
+                    "Gemini returned HTTP %s. Retrying in %.2f seconds "
+                    "(retry %s of %s).",
+                    status_code,
+                    retry_delay,
+                    attempt + 1,
+                    self.max_retries,
+                )
+
+                time.sleep(retry_delay)
+
+        raise EmbeddingProviderError("Gemini embedding request failed.")
 
     def embed_documents(self, texts: list[str]) -> list[list[float]]:
         """Generate embeddings for document chunks in batches."""
