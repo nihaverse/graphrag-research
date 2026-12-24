@@ -1,3 +1,4 @@
+from src.config import get_settings
 from src.embeddings.base import EmbeddingProvider
 from src.vector_store.faiss_store import (
     FAISSVectorStore,
@@ -12,16 +13,22 @@ class VectorIndexingService:
         self,
         embedding_provider: EmbeddingProvider,
         vector_store: FAISSVectorStore,
+        batch_size: int | None = None,
     ):
         self.embedding_provider = embedding_provider
         self.vector_store = vector_store
+        if batch_size is None:
+            batch_size = get_settings().vector_index_batch_size
+
+        if batch_size < 1:
+            raise ValueError("Batch size must be at least 1.")
+
+        self.batch_size = batch_size
 
         if embedding_provider.dimensions != vector_store.dimensions:
             raise ValueError("Embedding provider and FAISS dimensions must match.")
 
     def index_chunks(self, chunks: list) -> int:
-        """Generate and persist embeddings for chunks not already indexed."""
-
         if not chunks:
             return 0
 
@@ -32,19 +39,25 @@ class VectorIndexingService:
         if not missing_chunks:
             return 0
 
-        chunk_ids = [chunk.id for chunk in missing_chunks]
-        texts = [chunk.text for chunk in missing_chunks]
+        indexed_count = 0
 
-        embeddings = self.embedding_provider.embed_documents(texts)
+        for start in range(0, len(missing_chunks), self.batch_size):
+            batch = missing_chunks[start : start + self.batch_size]
 
-        self.vector_store.add_embeddings(
-            chunk_ids=chunk_ids,
-            embeddings=embeddings,
-        )
+            chunk_ids = [chunk.id for chunk in batch]
+            texts = [chunk.text for chunk in batch]
 
-        self.vector_store.save()
+            embeddings = self.embedding_provider.embed_documents(texts)
 
-        return len(missing_chunks)
+            self.vector_store.add_embeddings(
+                chunk_ids=chunk_ids,
+                embeddings=embeddings,
+            )
+
+            self.vector_store.save()
+            indexed_count += len(batch)
+
+        return indexed_count
 
     def search(
         self,

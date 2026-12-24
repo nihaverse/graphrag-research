@@ -114,3 +114,73 @@ def test_index_chunks_skips_embedding_when_all_chunks_exist(service):
     assert count == 0
     assert service.embedding_provider.document_calls == []
     assert service.vector_store.total_vectors == 2
+
+
+def test_index_chunks_processes_multiple_batches(tmp_path):
+    provider = MockEmbeddingProvider()
+    store = FAISSVectorStore(tmp_path, dimensions=3)
+    service = VectorIndexingService(provider, store, batch_size=2)
+
+    chunks = [SimpleNamespace(id=uuid4(), text=f"chunk {i}") for i in range(5)]
+
+    count = service.index_chunks(chunks)
+
+    assert count == 5
+    assert [len(call) for call in provider.document_calls] == [2, 2, 1]
+    assert store.total_vectors == 5
+
+
+def test_index_chunks_saves_after_each_batch(tmp_path):
+    provider = MockEmbeddingProvider()
+    store = FAISSVectorStore(tmp_path, dimensions=3)
+    service = VectorIndexingService(provider, store, batch_size=2)
+
+    chunks = [SimpleNamespace(id=uuid4(), text=f"chunk {i}") for i in range(5)]
+
+    save_count = 0
+    original_save = store.save
+
+    def tracked_save():
+        nonlocal save_count
+        save_count += 1
+        original_save()
+
+    store.save = tracked_save
+
+    service.index_chunks(chunks)
+
+    assert save_count == 3
+
+
+def test_index_chunks_resumes_after_partial_failure(tmp_path):
+    provider = MockEmbeddingProvider()
+    store = FAISSVectorStore(tmp_path, dimensions=3)
+    service = VectorIndexingService(provider, store, batch_size=2)
+
+    chunks = [SimpleNamespace(id=uuid4(), text=f"chunk {i}") for i in range(5)]
+
+    original_embed = provider.embed_documents
+    call_count = 0
+
+    def fail_on_second_batch(texts):
+        nonlocal call_count
+        call_count += 1
+
+        if call_count == 2:
+            raise RuntimeError("Simulated embedding failure")
+
+        return original_embed(texts)
+
+    provider.embed_documents = fail_on_second_batch
+
+    with pytest.raises(RuntimeError, match="Simulated embedding failure"):
+        service.index_chunks(chunks)
+
+    assert store.total_vectors == 2
+
+    provider.embed_documents = original_embed
+
+    count = service.index_chunks(chunks)
+
+    assert count == 3
+    assert store.total_vectors == 5

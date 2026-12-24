@@ -40,6 +40,7 @@ class Settings(BaseSettings):
 
     embedding_dimensions: int = Field(default=768, ge=1)
     embedding_batch_size: int = Field(default=32, ge=1, le=256)
+    vector_index_batch_size: int = Field(default=8, ge=1, le=256)
 
     # LLM provider
     llm_provider: str = "gemini"
