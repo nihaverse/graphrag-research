@@ -9,6 +9,7 @@ from src.rag.answer_generator import AnswerGenerator
 from src.rag.citation_handler import CitationHandler
 from src.rag.context_builder import ContextBuilder, SourceCitation
 from src.rag.exceptions import CitationValidationError
+from src.rag.hybrid_retriever import HybridRetriever
 from src.rag.retriever import RetrievedChunk
 from src.storage.models import Chunk, Paper
 
@@ -147,3 +148,67 @@ def test_citation_handler_extracts_grouped_references():
 
     assert len(cited_sources) == 2
     assert cited_sources == sources[:2]
+
+
+def test_hybrid_answer_generation_preserves_graph_source_citations(db_session):
+    retrieved = create_retrieved_chunk(db_session)
+    entity_id = uuid4()
+
+    vector_retriever = SimpleNamespace(
+        retrieve=lambda query, top_k: [],
+    )
+
+    graph_retriever = SimpleNamespace(
+        retrieve=lambda entity_ids, max_depth: [retrieved],
+    )
+
+    query_entity_resolver = SimpleNamespace(
+        resolve=lambda query: SimpleNamespace(
+            entity_ids=[entity_id],
+        ),
+    )
+
+    hybrid_retriever = HybridRetriever(
+        vector_retriever=vector_retriever,
+        graph_retriever=graph_retriever,
+        query_entity_resolver=query_entity_resolver,
+    )
+
+    llm_provider = MagicMock()
+    llm_provider.generate.return_value = (
+        "Graph neural networks model relationships between entities [Source 1]."
+    )
+
+    generator = AnswerGenerator(
+        retriever=hybrid_retriever,
+        context_builder=ContextBuilder(),
+        llm_provider=llm_provider,
+    )
+
+    result = generator.answer("What do graph neural networks model?")
+
+    # Answer generation succeeds.
+    assert "Graph neural networks model relationships" in result.answer
+
+    # Original graph-retrieved chunk is preserved.
+    assert len(result.sources) == 1
+    assert result.sources[0].chunk_id == retrieved.chunk.id
+
+    # Original paper metadata is preserved.
+    source = result.sources[0]
+
+    assert source.paper_id == retrieved.chunk.paper_id
+    assert source.paper_title == retrieved.chunk.paper.title
+    assert source.doi == retrieved.chunk.paper.doi
+    assert source.page_number == retrieved.chunk.page_number
+
+    # Citation validation identifies the correct source.
+    assert len(result.cited_sources) == 1
+    assert result.cited_sources[0].chunk_id == retrieved.chunk.id
+
+    # LLM receives the original passage and paper metadata.
+    prompt = llm_provider.generate.call_args.kwargs["prompt"]
+
+    assert retrieved.chunk.text in prompt
+    assert retrieved.chunk.paper.title in prompt
+    assert str(retrieved.chunk.page_number) in prompt

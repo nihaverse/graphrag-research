@@ -48,3 +48,7 @@ class EntityAliasRepository:
             EntityAlias.normalized_alias == normalized_alias,
         )
         return self.session.scalar(statement)
+
+    def get_all(self) -> list[EntityAlias]:
+        statement = select(EntityAlias).order_by(EntityAlias.alias)
+        return list(self.session.scalars(statement).all())

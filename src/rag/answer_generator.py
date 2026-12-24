@@ -1,11 +1,24 @@
 from dataclasses import dataclass
+from typing import Protocol
 
 from src.llm.base import LLMProvider
 from src.rag.citation_handler import CitationHandler
 from src.rag.context_builder import ContextBuilder, SourceCitation
 from src.rag.exceptions import RAGError
 from src.rag.prompts import SYSTEM_INSTRUCTION, build_rag_prompt
-from src.rag.retriever import Retriever
+from src.rag.retriever import RetrievedChunk
+
+
+class ChunkRetriever(Protocol):
+    """Interface shared by vector and hybrid retrievers."""
+
+    def retrieve(
+        self,
+        query: str,
+        top_k: int = 5,
+    ) -> list[RetrievedChunk]:
+        """Retrieve relevant research-paper chunks."""
+        ...
 
 
 @dataclass
@@ -18,7 +31,7 @@ class RAGAnswer:
 
 
 class AnswerGenerator:
-    """Generate evidence-grounded answers using Normal RAG."""
+    """Generate evidence-grounded answers using configurable retrieval."""
 
     NO_EVIDENCE_MESSAGE = (
         "I could not find sufficient relevant information in the "
@@ -27,7 +40,7 @@ class AnswerGenerator:
 
     def __init__(
         self,
-        retriever: Retriever,
+        retriever: ChunkRetriever,
         context_builder: ContextBuilder,
         llm_provider: LLMProvider,
         citation_handler: CitationHandler | None = None,
