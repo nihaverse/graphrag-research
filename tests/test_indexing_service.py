@@ -184,3 +184,87 @@ def test_index_chunks_resumes_after_partial_failure(tmp_path):
 
     assert count == 3
     assert store.total_vectors == 5
+
+
+def test_index_chunks_waits_between_batches(tmp_path, monkeypatch):
+    provider = MockEmbeddingProvider()
+    store = FAISSVectorStore(tmp_path, dimensions=3)
+
+    service = VectorIndexingService(
+        provider,
+        store,
+        batch_size=2,
+        batch_delay_seconds=15.0,
+    )
+
+    sleep_calls = []
+    monkeypatch.setattr(
+        "src.vector_store.indexing_service.time.sleep",
+        lambda seconds: sleep_calls.append(seconds),
+    )
+
+    chunks = [SimpleNamespace(id=uuid4(), text=f"chunk {i}") for i in range(5)]
+
+    service.index_chunks(chunks)
+
+    assert sleep_calls == [15.0, 15.0]
+
+
+def test_index_chunks_does_not_wait_after_final_batch(tmp_path, monkeypatch):
+    provider = MockEmbeddingProvider()
+    store = FAISSVectorStore(tmp_path, dimensions=3)
+
+    service = VectorIndexingService(
+        provider,
+        store,
+        batch_size=2,
+        batch_delay_seconds=15.0,
+    )
+
+    sleep_calls = []
+    monkeypatch.setattr(
+        "src.vector_store.indexing_service.time.sleep",
+        lambda seconds: sleep_calls.append(seconds),
+    )
+
+    chunks = [SimpleNamespace(id=uuid4(), text=f"chunk {i}") for i in range(4)]
+
+    service.index_chunks(chunks)
+
+    assert sleep_calls == [15.0]
+
+
+def test_index_chunks_zero_delay_disables_waiting(tmp_path, monkeypatch):
+    provider = MockEmbeddingProvider()
+    store = FAISSVectorStore(tmp_path, dimensions=3)
+
+    service = VectorIndexingService(
+        provider,
+        store,
+        batch_size=2,
+        batch_delay_seconds=0,
+    )
+
+    sleep_calls = []
+    monkeypatch.setattr(
+        "src.vector_store.indexing_service.time.sleep",
+        lambda seconds: sleep_calls.append(seconds),
+    )
+
+    chunks = [SimpleNamespace(id=uuid4(), text=f"chunk {i}") for i in range(5)]
+
+    service.index_chunks(chunks)
+
+    assert sleep_calls == []
+
+
+def test_negative_batch_delay_raises_error(tmp_path):
+    provider = MockEmbeddingProvider()
+    store = FAISSVectorStore(tmp_path, dimensions=3)
+
+    with pytest.raises(ValueError, match="Batch delay must be non-negative"):
+        VectorIndexingService(
+            provider,
+            store,
+            batch_delay_seconds=-1,
+        )

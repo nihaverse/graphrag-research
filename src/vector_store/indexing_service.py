@@ -1,3 +1,5 @@
+import time
+
 from src.config import get_settings
 from src.embeddings.base import EmbeddingProvider
 from src.vector_store.faiss_store import (
@@ -14,6 +16,7 @@ class VectorIndexingService:
         embedding_provider: EmbeddingProvider,
         vector_store: FAISSVectorStore,
         batch_size: int | None = None,
+        batch_delay_seconds: float | None = None,
     ):
         self.embedding_provider = embedding_provider
         self.vector_store = vector_store
@@ -24,6 +27,14 @@ class VectorIndexingService:
             raise ValueError("Batch size must be at least 1.")
 
         self.batch_size = batch_size
+
+        if batch_delay_seconds is None:
+            batch_delay_seconds = get_settings().vector_index_batch_delay_seconds
+
+        if batch_delay_seconds < 0:
+            raise ValueError("Batch delay must be non-negative.")
+
+        self.batch_delay_seconds = batch_delay_seconds
 
         if embedding_provider.dimensions != vector_store.dimensions:
             raise ValueError("Embedding provider and FAISS dimensions must match.")
@@ -56,6 +67,12 @@ class VectorIndexingService:
 
             self.vector_store.save()
             indexed_count += len(batch)
+
+            if (
+                start + self.batch_size < len(missing_chunks)
+                and self.batch_delay_seconds > 0
+            ):
+                time.sleep(self.batch_delay_seconds)
 
         return indexed_count
 
